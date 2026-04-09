@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Habit Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0B1C3B; --purple: #7A4BA8; --lavender: #D58BE8;
+    --sky: #6EC9E8; --gold: #F6D48F;
+    --aurora1: #191834; --aurora2: #2b2c68; --aurora3: #338aca;
+    --aurora4: #26b7cd; --aurora5: #61bdaf;
+    --cream: #F5F0E8; --text-light: rgba(245,240,232,0.9); --text-dim: rgba(245,240,232,0.55);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Jost',sans-serif; background:var(--aurora1); color:var(--cream); min-height:100vh; overflow:hidden; }
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity 0.7s ease; overflow-y:auto; }
+  .screen.active { opacity:1; pointer-events:all; }
+
+  /* LANG TOGGLE */
+  .lang-toggle { position:fixed; top:16px; right:16px; z-index:200; display:flex; gap:2px; background:rgba(255,255,255,0.08); border-radius:20px; padding:3px; }
+  .lang-btn { padding:5px 12px; border-radius:16px; border:none; background:none; color:var(--text-dim); font-family:'Jost',sans-serif; font-size:11px; letter-spacing:1px; cursor:pointer; transition:all 0.2s; }
+  .lang-btn.active { background:rgba(110,201,232,0.25); color:var(--sky); }
+
+  /* COVER */
+  #cover { background:var(--navy); overflow:hidden; justify-content:flex-end; }
+  .cover-bg { position:absolute; inset:0; background: radial-gradient(ellipse at 80% 20%,rgba(122,75,168,0.45) 0%,transparent 55%), radial-gradient(ellipse at 20% 70%,rgba(110,201,232,0.3) 0%,transparent 50%), radial-gradient(ellipse at 60% 80%,rgba(97,189,175,0.2) 0%,transparent 45%), #0B1C3B; }
+  .cover-bg::before { content:''; position:absolute; inset:0; background-image: radial-gradient(1px 1px at 10% 15%,white 0%,transparent 100%), radial-gradient(1px 1px at 25% 8%,white 0%,transparent 100%), radial-gradient(1.5px 1.5px at 40% 25%,rgba(110,201,232,0.9) 0%,transparent 100%), radial-gradient(1px 1px at 55% 12%,white 0%,transparent 100%), radial-gradient(1px 1px at 70% 5%,white 0%,transparent 100%), radial-gradient(2px 2px at 85% 18%,rgba(246,212,143,0.9) 0%,transparent 100%), radial-gradient(1px 1px at 15% 40%,white 0%,transparent 100%), radial-gradient(1px 1px at 30% 55%,white 0%,transparent 100%), radial-gradient(1px 1px at 75% 42%,white 0%,transparent 100%), radial-gradient(1px 1px at 90% 60%,rgba(213,139,232,0.8) 0%,transparent 100%), radial-gradient(1px 1px at 5% 70%,white 0%,transparent 100%), radial-gradient(1.5px 1.5px at 50% 75%,rgba(110,201,232,0.7) 0%,transparent 100%), radial-gradient(1px 1px at 95% 80%,white 0%,transparent 100%), radial-gradient(1px 1px at 20% 90%,white 0%,transparent 100%), radial-gradient(1px 1px at 65% 88%,rgba(246,212,143,0.6) 0%,transparent 100%); opacity:0.8; }
+  .cover-orb { position:absolute; width:180px; height:180px; border-radius:50%; background:radial-gradient(circle at 35% 35%,rgba(213,139,232,0.95),rgba(110,201,232,0.7) 45%,rgba(11,28,59,0.9)); box-shadow:0 0 80px rgba(213,139,232,0.4),0 0 160px rgba(110,201,232,0.2),inset 0 0 40px rgba(255,255,255,0.1); top:10%; left:50%; transform:translateX(-50%); animation:floatOrb 5s ease-in-out infinite; }
+  @keyframes floatOrb { 0%,100%{transform:translateX(-50%) translateY(0)} 50%{transform:translateX(-50%) translateY(-14px)} }
+  .cover-content { position:relative; z-index:2; width:100%; padding:0 36px 64px; display:flex; flex-direction:column; }
+  .cover-tag { font-size:10px; letter-spacing:4px; text-transform:uppercase; color:var(--sky); margin-bottom:16px; }
+  .cover-title { font-family:'Cormorant Garamond',serif; font-size:42px; font-weight:300; color:var(--cream); line-height:1.15; margin-bottom:6px; }
+  .cover-title em { font-style:italic; color:var(--lavender); }
+  .cover-tagline { font-size:13px; font-weight:300; color:var(--text-dim); line-height:1.6; margin-bottom:12px; max-width:320px; margin-top:14px; }
+  .cover-desc { font-size:13px; color:var(--text-dim); line-height:1.7; margin-bottom:36px; max-width:340px; }
+  .cover-btn { align-self:flex-start; background:transparent; border:1px solid rgba(110,201,232,0.4); color:var(--cream); padding:13px 36px; font-family:'Jost',sans-serif; font-size:12px; letter-spacing:3px; text-transform:uppercase; cursor:pointer; transition:all 0.3s; border-radius:2px; }
+  .cover-btn:hover { background:rgba(110,201,232,0.1); border-color:var(--sky); }
+
+  /* HOWTO */
+  #howto { background:var(--aurora1); overflow:hidden; justify-content:flex-end; }
+  .howto-bg { position:absolute; inset:0; background: radial-gradient(ellipse at 90% 10%,rgba(51,138,202,0.3) 0%,transparent 50%), radial-gradient(ellipse at 10% 80%,rgba(38,183,205,0.2) 0%,transparent 50%), #191834; }
+  .howto-content { position:relative; z-index:2; width:100%; padding:0 36px 60px; }
+  .howto-label { font-size:10px; letter-spacing:4px; text-transform:uppercase; color:var(--sky); margin-bottom:20px; }
+  .howto-title { font-family:'Cormorant Garamond',serif; font-size:34px; font-weight:300; color:var(--cream); margin-bottom:32px; line-height:1.2; }
+  .howto-item { display:flex; gap:16px; align-items:flex-start; margin-bottom:24px; }
+  .howto-star { font-size:16px; color:var(--gold); flex-shrink:0; margin-top:2px; animation:starPulse 3s ease-in-out infinite; }
+  @keyframes starPulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(0.85)} }
+  .howto-item-title { font-family:'Cormorant Garamond',serif; font-size:18px; font-weight:400; color:var(--cream); margin-bottom:4px; }
+  .howto-item-desc { font-size:13px; color:var(--text-dim); line-height:1.6; }
+  .howto-btn { margin-top:32px; background:linear-gradient(135deg,var(--aurora2),var(--aurora3)); border:none; color:var(--cream); padding:14px 36px; font-family:'Jost',sans-serif; font-size:12px; letter-spacing:3px; text-transform:uppercase; cursor:pointer; transition:all 0.3s; border-radius:3px; width:100%; }
+  .howto-btn:hover { opacity:0.85; }
+
+  /* ONBOARDING */
+  #onboarding { background:var(--aurora1); justify-content:flex-start; }
+  .onboard-wrap { width:100%; max-width:480px; display:flex; flex-direction:column; gap:0; padding-bottom:60px; }
+  .onboard-header { background:linear-gradient(135deg,var(--aurora1) 0%,var(--aurora2) 100%); padding:48px 28px 28px; border-bottom:1px solid rgba(255,255,255,0.06); }
+  .onboard-header h2 { font-family:'Cormorant Garamond',serif; font-size:30px; font-weight:300; color:var(--cream); margin-bottom:4px; }
+  .onboard-header p { font-size:12px; color:var(--text-dim); letter-spacing:1px; }
+  .onboard-body { padding:28px 28px 0; display:flex; flex-direction:column; gap:28px; }
+  .field-label { font-size:10px; letter-spacing:3px; text-transform:uppercase; color:var(--sky); margin-bottom:10px; }
+  .field-input { width:100%; padding:12px 16px; border:1px solid rgba(255,255,255,0.1); border-radius:4px; background:rgba(255,255,255,0.05); font-family:'Jost',sans-serif; font-size:15px; color:var(--cream); outline:none; transition:border-color 0.2s; }
+  .field-input::placeholder { color:rgba(245,240,232,0.3); }
+  .field-input:focus { border-color:var(--sky); }
+  .days-row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .days-chip { padding:8px 18px; border:1px solid rgba(255,255,255,0.12); border-radius:20px; background:rgba(255,255,255,0.04); font-size:13px; cursor:pointer; transition:all 0.2s; color:var(--text-dim); }
+  .days-chip.selected { background:var(--aurora3); color:white; border-color:var(--aurora3); }
+  .goals-list { display:flex; flex-direction:column; gap:10px; }
+  .goal-input-row { display:flex; gap:10px; align-items:center; }
+  .goal-num { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:500; flex-shrink:0; color:white; }
+  .add-goal-btn { margin-top:8px; background:none; border:1px dashed rgba(255,255,255,0.15); color:var(--text-dim); padding:10px 20px; border-radius:4px; cursor:pointer; font-family:'Jost',sans-serif; font-size:13px; letter-spacing:1px; width:100%; transition:all 0.2s; }
+  .add-goal-btn:hover { border-color:var(--sky); color:var(--sky); }
+  .pct-row { display:flex; align-items:center; gap:12px; }
+  .pct-input { width:80px; padding:10px 12px; border:1px solid rgba(255,255,255,0.1); border-radius:4px; background:rgba(255,255,255,0.05); font-family:'Jost',sans-serif; font-size:15px; color:var(--cream); text-align:center; outline:none; transition:border-color 0.2s; }
+  .pct-input:focus { border-color:var(--sky); }
+  .pct-hint { font-size:12px; color:var(--text-dim); }
+  .start-btn { margin:8px 28px 0; padding:16px; background:linear-gradient(135deg,var(--aurora2),var(--aurora3)); color:white; border:none; border-radius:4px; font-family:'Jost',sans-serif; font-size:12px; letter-spacing:3px; text-transform:uppercase; cursor:pointer; transition:all 0.3s; }
+  .start-btn:hover { opacity:0.85; }
+
+  /* APP */
+  #app { background:var(--aurora1); justify-content:flex-start; padding:0; }
+  .app-header { width:100%; background:linear-gradient(135deg,var(--navy) 0%,var(--aurora2) 100%); padding:24px 28px 20px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:10; flex-shrink:0; border-bottom:1px solid rgba(255,255,255,0.06); }
+  .app-header h1 { font-family:'Cormorant Garamond',serif; font-size:24px; font-weight:300; color:var(--cream); letter-spacing:1px; }
+  .header-right { text-align:right; }
+  .header-pct-big { font-family:'Cormorant Garamond',serif; font-size:30px; color:var(--gold); font-weight:300; line-height:1; }
+  .header-pct-label { font-size:9px; letter-spacing:2px; color:var(--sky); text-transform:uppercase; }
+  .app-body { width:100%; max-width:520px; margin:0 auto; padding:24px 20px 80px; display:flex; flex-direction:column; gap:24px; overflow-y:auto; }
+
+  /* GOAL CARD */
+  .goal-card { background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:14px; padding:20px 18px; backdrop-filter:blur(10px); }
+  .goal-card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .goal-card-title { display:flex; align-items:center; gap:10px; }
+  .goal-dot { width:8px; height:8px; border-radius:50%; }
+  .goal-name { font-family:'Cormorant Garamond',serif; font-size:20px; font-weight:400; color:var(--cream); }
+  .goal-pct-badge { font-size:12px; font-weight:500; color:var(--sky); background:rgba(110,201,232,0.12); padding:4px 10px; border-radius:20px; }
+
+  /* SPHERES */
+  .spheres-grid { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:18px; }
+  .sphere { width:32px; height:32px; border-radius:50%; cursor:pointer; position:relative; flex-shrink:0; overflow:hidden; transition:transform 0.15s; }
+  .sphere:hover { transform:scale(1.18); }
+  .sphere-empty-bg { position:absolute; inset:0; border-radius:50%; background:rgba(255,255,255,0.05); border:1.5px dashed rgba(255,255,255,0.15); }
+  .sphere-fill { position:absolute; bottom:0; left:0; right:0; border-radius:50%; transition:height 0.45s cubic-bezier(0.34,1.56,0.64,1); height:0%; }
+  .sphere-shine { position:absolute; top:15%; left:20%; width:30%; height:25%; border-radius:50%; background:rgba(255,255,255,0.35); pointer-events:none; opacity:0; transition:opacity 0.3s; }
+
+  /* ARROW */
+  .arrow-track { position:relative; height:26px; display:flex; align-items:center; margin-top:2px; }
+  .arrow-bg { position:absolute; left:0; top:50%; transform:translateY(-50%); width:100%; height:1px; background:rgba(255,255,255,0.08); }
+  .arrow-fill { position:absolute; left:0; top:50%; transform:translateY(-50%); height:2px; background:linear-gradient(90deg,var(--aurora4),var(--aurora3)); transition:width 0.5s ease; border-radius:2px; }
+  .arrow-head { position:absolute; top:50%; transform:translateY(-50%); width:0; height:0; border-top:5px solid transparent; border-bottom:5px solid transparent; border-left:8px solid var(--aurora3); transition:left 0.5s ease; }
+  .arrow-pct { position:absolute; right:0; bottom:-15px; font-size:10px; color:var(--text-dim); letter-spacing:1px; }
+
+  /* OVERALL */
+  .overall-card { background:linear-gradient(135deg,rgba(11,28,59,0.9),rgba(43,44,104,0.9)); border:1px solid rgba(110,201,232,0.15); border-radius:14px; padding:22px 20px; backdrop-filter:blur(10px); }
+  .overall-label { font-size:10px; letter-spacing:3px; text-transform:uppercase; color:var(--sky); margin-bottom:14px; }
+  .overall-bar-bg { background:rgba(255,255,255,0.08); border-radius:4px; height:4px; margin-bottom:14px; overflow:hidden; }
+  .overall-bar-fill { height:100%; border-radius:4px; background:linear-gradient(90deg,var(--aurora4),var(--lavender)); transition:width 0.5s ease; }
+  .overall-row { display:flex; justify-content:space-between; align-items:flex-end; }
+  .overall-big { font-family:'Cormorant Garamond',serif; font-size:44px; font-weight:300; color:var(--gold); line-height:1; }
+  .overall-meta { text-align:right; }
+  .overall-target { font-size:11px; color:var(--text-dim); margin-bottom:4px; }
+  .overall-status { font-size:12px; color:var(--lavender); }
+  .reset-btn { background:none; border:1px solid rgba(255,255,255,0.1); color:var(--text-dim); padding:10px 24px; border-radius:4px; font-family:'Jost',sans-serif; font-size:11px; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all 0.2s; align-self:center; }
+  .reset-btn:hover { border-color:var(--sky); color:var(--sky); }
+
+  /* POPUP */
+  .popup-overlay { position:fixed; inset:0; background:rgba(11,28,59,0.7); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; z-index:100; opacity:0; pointer-events:none; transition:opacity 0.25s; }
+  .popup-overlay.show { opacity:1; pointer-events:all; }
+  .popup { background:linear-gradient(135deg,#1a2040,#2b2c68); border:1px solid rgba(110,201,232,0.2); border-radius:18px; padding:28px 24px; width:290px; transform:translateY(24px); transition:transform 0.28s ease; box-shadow:0 30px 80px rgba(0,0,0,0.4); }
+  .popup-overlay.show .popup { transform:translateY(0); }
+  .popup-title { font-family:'Cormorant Garamond',serif; font-size:20px; text-align:center; color:var(--cream); margin-bottom:20px; }
+  .popup-preview-wrap { display:flex; justify-content:center; margin-bottom:22px; }
+  .popup-preview { width:64px; height:64px; border-radius:50%; position:relative; overflow:hidden; border:1px solid rgba(255,255,255,0.1); }
+  .popup-preview .sphere-fill { transition:height 0.4s ease; }
+  .popup-opts { display:flex; flex-direction:column; gap:9px; }
+  .popup-opt { padding:12px 16px; border:1px solid rgba(255,255,255,0.1); border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:12px; font-size:14px; color:var(--cream); background:rgba(255,255,255,0.04); font-family:'Jost',sans-serif; text-align:left; transition:all 0.2s; }
+  .popup-opt:hover { border-color:var(--sky); background:rgba(110,201,232,0.08); }
+  .opt-icon { font-size:18px; width:22px; text-align:center; }
+  .popup-cancel { margin-top:12px; width:100%; padding:10px; border:none; background:none; color:var(--text-dim); font-size:12px; cursor:pointer; font-family:'Jost',sans-serif; letter-spacing:1px; }
+
+  /* CONGRATS SCREEN */
+  #congrats { background:#050d1f; overflow:hidden; justify-content:space-between; padding:60px 36px 50px; }
+  .stars-bg { position:absolute; inset:0; overflow:hidden; }
+  .star-particle { position:absolute; border-radius:50%; animation:twinkle var(--dur,2s) ease-in-out infinite; animation-delay:var(--delay,0s); }
+  @keyframes twinkle { 0%,100%{opacity:0.2;transform:scale(1)} 50%{opacity:1;transform:scale(1.4)} }
+  .congrats-top { position:relative; z-index:2; text-align:center; }
+  .congrats-title { font-family:'Cormorant Garamond',serif; font-size:48px; font-weight:300; color:var(--gold); letter-spacing:2px; animation:fadeUp 1s ease 0.2s both; }
+  .congrats-title em { font-style:italic; color:var(--lavender); }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  .congrats-quote { position:relative; z-index:2; text-align:center; padding:0 20px; animation:fadeUp 1s ease 0.5s both; }
+  .congrats-quote-text { font-family:'Cormorant Garamond',serif; font-size:22px; font-weight:300; font-style:italic; color:var(--cream); line-height:1.5; margin-bottom:12px; }
+  .congrats-quote-author { font-size:11px; letter-spacing:3px; text-transform:uppercase; color:var(--sky); }
+  .congrats-bottom { position:relative; z-index:2; width:100%; display:flex; justify-content:flex-end; animation:fadeUp 1s ease 0.8s both; }
+  .congrats-cta { background:none; border:none; cursor:pointer; display:flex; align-items:center; gap:10px; color:var(--text-dim); font-family:'Cormorant Garamond',serif; font-size:16px; font-style:italic; transition:color 0.3s; }
+  .congrats-cta:hover { color:var(--gold); }
+  .congrats-arrow { font-size:20px; color:var(--gold); }
+
+  ::-webkit-scrollbar { width:3px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:rgba(110,201,232,0.2); border-radius:2px; }
+</style>
+</head>
+<body>
+
+<!-- LANG TOGGLE -->
+<div class="lang-toggle">
+  <button class="lang-btn active" id="btnEN" onclick="setLang('en')">EN</button>
+  <button class="lang-btn" id="btnUA" onclick="setLang('ua')">UA</button>
+</div>
+
+<!-- COVER -->
+<div class="screen active" id="cover">
+  <div class="cover-bg"></div>
+  <div class="cover-orb"></div>
+  <div class="cover-content">
+    <div class="cover-tag" id="t-cover-tag">Self-discipline · Growth · Potential</div>
+    <div class="cover-title" id="t-cover-title">The art of<br><em>self-discipline.</em></div>
+    <div class="cover-tagline" id="t-cover-tagline">We believe everything starts from within.</div>
+    <div class="cover-desc" id="t-cover-desc">Our main aim is to support you in building self-discipline and reaching your full potential.</div>
+    <button class="cover-btn" onclick="goTo('howto')" id="t-cover-btn">Discover how →</button>
+  </div>
+</div>
+
+<!-- HOWTO -->
+<div class="screen" id="howto">
+  <div class="howto-bg"></div>
+  <div class="howto-content">
+    <div class="howto-label" id="t-howto-label">The method</div>
+    <div class="howto-title" id="t-howto-title">How does<br>it work?</div>
+    <div class="howto-item">
+      <span class="howto-star">✦</span>
+      <div>
+        <div class="howto-item-title" id="t-h1-title">Set a goal</div>
+        <div class="howto-item-desc" id="t-h1-desc">Recommendation: set up to 5 goals at a time to keep things clear.</div>
+      </div>
+    </div>
+    <div class="howto-item">
+      <span class="howto-star">✦</span>
+      <div>
+        <div class="howto-item-title" id="t-h2-title">Set a timeframe</div>
+        <div class="howto-item-desc" id="t-h2-desc">It is scientifically proven that it takes around 3 months to fully integrate a habit into your life.</div>
+      </div>
+    </div>
+    <div class="howto-item">
+      <span class="howto-star">✦</span>
+      <div>
+        <div class="howto-item-title" id="t-h3-title">How do you track your progress?</div>
+        <div class="howto-item-desc" id="t-h3-desc">For each day of your journey, there is a sphere. Tap it to mark it as full, halfway, or leave it empty.</div>
+      </div>
+    </div>
+    <button class="howto-btn" onclick="goTo('onboarding')" id="t-howto-btn">Let's go →</button>
+  </div>
+</div>
+
+<!-- ONBOARDING -->
+<div class="screen" id="onboarding">
+  <div class="onboard-wrap">
+    <div class="onboard-header">
+      <h2 id="t-onboard-h2">Set your intentions</h2>
+      <p id="t-onboard-sub">Duration · Goals · Success threshold</p>
+    </div>
+    <div class="onboard-body">
+      <div>
+        <div class="field-label" id="t-dur-label">Duration (days)</div>
+        <div class="days-row">
+          <div class="days-chip selected" onclick="selectDays(21,this)" id="t-chip21">21 days</div>
+          <div class="days-chip" onclick="selectDays(30,this)" id="t-chip30">30 days</div>
+          <div class="days-chip" onclick="selectDays(90,this)" id="t-chip90">90 days</div>
+        </div>
+        <input class="field-input" type="number" id="customDays" placeholder="Custom number of days" min="1" max="400" oninput="selectDays(+this.value,null)">
+      </div>
+      <div>
+        <div class="field-label" id="t-goals-label">Your goals (max 5)</div>
+        <div class="goals-list" id="goalsList">
+          <div class="goal-input-row">
+            <div class="goal-num" style="background:linear-gradient(135deg,#338aca,#26b7cd);">1</div>
+            <input class="field-input" type="text" id="goal0" placeholder="Goal 1">
+          </div>
+          <div class="goal-input-row">
+            <div class="goal-num" style="background:linear-gradient(135deg,#7A4BA8,#D58BE8);">2</div>
+            <input class="field-input" type="text" id="goal1" placeholder="Goal 2">
+          </div>
+          <div class="goal-input-row">
+            <div class="goal-num" style="background:linear-gradient(135deg,#61bdaf,#26b7cd);">3</div>
+            <input class="field-input" type="text" id="goal2" placeholder="Goal 3">
+          </div>
+        </div>
+        <button class="add-goal-btn" id="addGoalBtn" onclick="addGoal()">+ Add another goal</button>
+      </div>
+      <div>
+        <div class="field-label" id="t-pct-label">Success threshold</div>
+        <div class="pct-row">
+          <input class="pct-input" type="number" id="successPct" value="70" min="1" max="100">
+          <span style="font-size:18px;color:var(--text-dim);">%</span>
+          <span class="pct-hint" id="t-pct-hint">you decide what counts as winning</span>
+        </div>
+      </div>
+    </div>
+    <button class="start-btn" onclick="startApp()" id="t-start-btn">Start tracking →</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="screen" id="app">
+  <div class="app-header">
+    <h1 id="t-app-title">Habit Tracker</h1>
+    <div class="header-right">
+      <div class="header-pct-big" id="headerPct">0%</div>
+      <div class="header-pct-label" id="t-overall-label">overall</div>
+    </div>
+  </div>
+  <div class="app-body" id="appBody"></div>
+</div>
+
+<!-- POPUP -->
+<div class="popup-overlay" id="popup">
+  <div class="popup">
+    <div class="popup-title"><span id="t-popup-day">Day</span> <span id="popupDay">1</span></div>
+    <div class="popup-preview-wrap">
+      <div class="popup-preview" id="popupPreview">
+        <div class="sphere-empty-bg"></div>
+        <div class="sphere-fill" id="popupFill"></div>
+        <div class="sphere-shine" id="popupShine"></div>
+      </div>
+    </div>
+    <div class="popup-opts">
+      <button class="popup-opt" onclick="setSphere('full')"><span class="opt-icon">●</span> <span id="t-opt-full">Completed fully</span></button>
+      <button class="popup-opt" onclick="setSphere('half')"><span class="opt-icon">◑</span> <span id="t-opt-half">Completed 50%</span></button>
+      <button class="popup-opt" onclick="setSphere('empty')"><span class="opt-icon">○</span> <span id="t-opt-empty">Not done today</span></button>
+    </div>
+    <button class="popup-cancel" onclick="closePopup()" id="t-popup-cancel">cancel</button>
+  </div>
+</div>
+
+<!-- CONGRATS -->
+<div class="screen" id="congrats">
+  <div class="stars-bg" id="starsBg"></div>
+  <div class="congrats-top">
+    <div class="congrats-title" id="t-congrats-title">Congratulations!</div>
+  </div>
+  <div class="congrats-quote">
+    <div class="congrats-quote-text" id="t-congrats-quote">Whatever you are not changing,<br>you are choosing.</div>
+    <div class="congrats-quote-author">— Laurie Buchanan</div>
+  </div>
+  <div class="congrats-bottom">
+    <button class="congrats-cta" onclick="restartFromCongrats()">
+      <span id="t-congrats-cta">Time for a new adventure?</span>
+      <span class="congrats-arrow">→</span>
+    </button>
+  </div>
+</div>
+
+<script>
+// ── TRANSLATIONS ──
+const T = {
+  en: {
+    'cover-tag': 'Self-discipline · Growth · Potential',
+    'cover-title': 'The art of<br><em>self-discipline.</em>',
+    'cover-tagline': 'We believe everything starts from within.',
+    'cover-desc': 'Our main aim is to support you in building self-discipline and reaching your full potential.',
+    'cover-btn': 'Discover how →',
+    'howto-label': 'The method',
+    'howto-title': 'How does<br>it work?',
+    'h1-title': 'Set a goal',
+    'h1-desc': 'Recommendation: set up to 5 goals at a time to keep things clear.',
+    'h2-title': 'Set a timeframe',
+    'h2-desc': 'It is scientifically proven that it takes around 3 months to fully integrate a habit into your life.',
+    'h3-title': 'How do you track your progress?',
+    'h3-desc': 'For each day of your journey, there is a sphere. Tap it to mark it as full, halfway, or leave it empty.',
+    'howto-btn': "Let's go →",
+    'onboard-h2': 'Set your intentions',
+    'onboard-sub': 'Duration · Goals · Success threshold',
+    'dur-label': 'Duration (days)',
+    'chip21': '21 days', 'chip30': '30 days', 'chip90': '90 days',
+    'custom-placeholder': 'Custom number of days',
+    'goals-label': 'Your goals (max 5)',
+    'goal-placeholder': 'Goal',
+    'add-goal': '+ Add another goal',
+    'pct-label': 'Success threshold',
+    'pct-hint': 'you decide what counts as winning',
+    'start-btn': 'Start tracking →',
+    'app-title': 'Habit Tracker',
+    'overall-label': 'overall',
+    'overall-progress': 'Overall Progress',
+    'target': 'target',
+    'keep-going': 'keep going',
+    'almost': 'almost there',
+    'winning': "✦ you're winning",
+    'start-over': 'Start over',
+    'popup-day': 'Day',
+    'opt-full': 'Completed fully',
+    'opt-half': 'Completed 50%',
+    'opt-empty': 'Not done today',
+    'popup-cancel': 'cancel',
+    'congrats-title': 'Congratulations!',
+    'congrats-quote': 'Whatever you are not changing,<br>you are choosing.',
+    'congrats-cta': 'Time for a new adventure?',
+  },
+  ua: {
+    'cover-tag': 'Самодисципліна · Ріст · Потенціал',
+    'cover-title': 'Мистецтво<br><em>самодисципліни.</em>',
+    'cover-tagline': 'Ми віримо, що кожна зміна починається зсередини.',
+    'cover-desc': 'Наша головна ціль — допомогти вам розвинути самодисципліну та реалізувати свій повний потенціал.',
+    'cover-btn': 'Дізнайтесь як →',
+    'howto-label': 'Методика',
+    'howto-title': 'Як це<br>працює?',
+    'h1-title': 'Визначте ціль',
+    'h1-desc': 'Рекомендація: обирайте до 5 цілей одночасно, щоб зберігати ясність.',
+    'h2-title': 'Встановіть часові рамки',
+    'h2-desc': 'Науково доведено, що для повного формування звички потрібно близько 3 місяців.',
+    'h3-title': 'Відстежуйте свій прогрес',
+    'h3-desc': 'Кожен день вашого шляху позначений сферою. Натисніть на неї, щоб відмітити день як виконаний, частково виконаний або залишити порожнім.',
+    'howto-btn': 'Поїхали →',
+    'onboard-h2': 'Сформуйте свої цілі',
+    'onboard-sub': 'Тривалість · Цілі · Поріг успіху',
+    'dur-label': 'Тривалість (дні)',
+    'chip21': '21 день', 'chip30': '30 днів', 'chip90': '90 днів',
+    'custom-placeholder': 'Власна кількість днів',
+    'goals-label': 'Ваші цілі (максимум 5)',
+    'goal-placeholder': 'Ціль',
+    'add-goal': '+ Додати ціль',
+    'pct-label': 'Поріг успіху',
+    'pct-hint': 'Ви самі вирішуєте, що вважається успіхом',
+    'start-btn': 'Почати відлік →',
+    'app-title': 'Трекер звичок',
+    'overall-label': 'загалом',
+    'overall-progress': 'Загальний результат',
+    'target': 'Ціль',
+    'keep-going': 'не зупиняйся',
+    'almost': 'майже там',
+    'winning': '✦ ти перемагаєш',
+    'start-over': 'Почати знову',
+    'popup-day': 'День',
+    'opt-full': 'Виконано повністю',
+    'opt-half': 'Виконано на 50%',
+    'opt-empty': 'Не зроблено сьогодні',
+    'popup-cancel': 'Скасувати',
+    'congrats-title': 'Вітаємо!',
+    'congrats-quote': 'Те, що ти не змінюєш,<br>ти обираєш.',
+    'congrats-cta': 'Час для нової пригоди?',
+  }
+};
+
+let lang = 'en';
+
+function setLang(l) {
+  lang = l;
+  document.getElementById('btnEN').classList.toggle('active', l === 'en');
+  document.getElementById('btnUA').classList.toggle('active', l === 'ua');
+  applyTranslations();
+}
+
+function t(key) { return T[lang][key] || T['en'][key] || key; }
+
+function applyTranslations() {
+  const ids = {
+    't-cover-tag': 'cover-tag', 't-cover-title': 'cover-title',
+    't-cover-tagline': 'cover-tagline', 't-cover-desc': 'cover-desc',
+    't-cover-btn': 'cover-btn', 't-howto-label': 'howto-label',
+    't-howto-title': 'howto-title', 't-h1-title': 'h1-title',
+    't-h1-desc': 'h1-desc', 't-h2-title': 'h2-title',
+    't-h2-desc': 'h2-desc', 't-h3-title': 'h3-title',
+    't-h3-desc': 'h3-desc', 't-howto-btn': 'howto-btn',
+    't-onboard-h2': 'onboard-h2', 't-onboard-sub': 'onboard-sub',
+    't-dur-label': 'dur-label', 't-chip21': 'chip21',
+    't-chip30': 'chip30', 't-chip90': 'chip90',
+    't-goals-label': 'goals-label', 't-pct-label': 'pct-label',
+    't-pct-hint': 'pct-hint', 't-start-btn': 'start-btn',
+    't-app-title': 'app-title', 't-overall-label': 'overall-label',
+    't-popup-day': 'popup-day', 't-opt-full': 'opt-full',
+    't-opt-half': 'opt-half', 't-opt-empty': 'opt-empty',
+    't-popup-cancel': 'popup-cancel', 't-congrats-title': 'congrats-title',
+    't-congrats-quote': 'congrats-quote', 't-congrats-cta': 'congrats-cta',
+    'addGoalBtn': 'add-goal',
+  };
+  for (const [elId, key] of Object.entries(ids)) {
+    const el = document.getElementById(elId);
+    if (el) el.innerHTML = t(key);
+  }
+  // placeholder
+  const cp = document.getElementById('customDays');
+  if (cp) cp.placeholder = t('custom-placeholder');
+  // goal placeholders
+  for (let i = 0; i < 5; i++) {
+    const g = document.getElementById('goal' + i);
+    if (g) g.placeholder = t('goal-placeholder') + ' ' + (i + 1);
+  }
+}
+
+// ── STORAGE ──
+const STORAGE_KEY = 'habittracker_v2';
+function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({state, spherePaletteMap, lang})); } catch(e){} }
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!saved.state || !saved.state.goals || !saved.state.goals.length) return false;
+    state = saved.state;
+    spherePaletteMap = saved.spherePaletteMap;
+    if (saved.lang) { lang = saved.lang; setLang(lang); }
+    return true;
+  } catch(e) { return false; }
+}
+function clearState() { try { localStorage.removeItem(STORAGE_KEY); } catch(e){} }
+
+// ── PALETTES ──
+const SPHERE_PALETTE = [
+  {from:'#338aca',to:'#6EC9E8'},{from:'#7A4BA8',to:'#D58BE8'},
+  {from:'#26b7cd',to:'#61bdaf'},{from:'#D58BE8',to:'#7A4BA8'},
+  {from:'#F6D48F',to:'#E8A830'},{from:'#61bdaf',to:'#26b7cd'},
+  {from:'#2b2c68',to:'#338aca'},{from:'#6EC9E8',to:'#338aca'},
+  {from:'#E8A830',to:'#F6D48F'},{from:'#26b7cd',to:'#338aca'},
+  {from:'#D58BE8',to:'#6EC9E8'},{from:'#7A4BA8',to:'#338aca'},
+];
+const GOAL_DOT_COLORS = ['#338aca','#D58BE8','#61bdaf','#F6D48F','#26b7cd'];
+const GOAL_NUM_GRADS = [
+  'linear-gradient(135deg,#338aca,#26b7cd)',
+  'linear-gradient(135deg,#7A4BA8,#D58BE8)',
+  'linear-gradient(135deg,#61bdaf,#26b7cd)',
+  'linear-gradient(135deg,#F6D48F,#E8A830)',
+  'linear-gradient(135deg,#2b2c68,#338aca)',
+];
+
+let state = {days:21, goals:[], successPct:70, data:[], history:[]};
+let activeGoal=null, activeDay=null, goalsCount=3, spherePaletteMap=[];
+
+function goTo(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'congrats') generateStars();
+}
+
+function selectDays(n, el) {
+  if (!n || n < 1) return;
+  state.days = n;
+  document.querySelectorAll('.days-chip').forEach(c => c.classList.remove('selected'));
+  if (el) { el.classList.add('selected'); document.getElementById('customDays').value = ''; }
+}
+
+function addGoal() {
+  if (goalsCount >= 5) return;
+  const list = document.getElementById('goalsList');
+  const row = document.createElement('div');
+  row.className = 'goal-input-row';
+  row.innerHTML = `<div class="goal-num" style="background:${GOAL_NUM_GRADS[goalsCount]};">${goalsCount+1}</div>
+    <input class="field-input" type="text" id="goal${goalsCount}" placeholder="${t('goal-placeholder')} ${goalsCount+1}">`;
+  list.appendChild(row);
+  goalsCount++;
+  if (goalsCount >= 5) document.getElementById('addGoalBtn').style.display = 'none';
+}
+
+function startApp() {
+  if (!state.days || state.days < 1) { alert('Please choose a duration'); return; }
+  state.goals = [];
+  for (let i = 0; i < goalsCount; i++) {
+    const el = document.getElementById('goal' + i);
+    const name = el ? el.value.trim() : '';
+    if (name) state.goals.push(name);
+  }
+  if (!state.goals.length) { alert('Add at least one goal'); return; }
+  state.successPct = parseInt(document.getElementById('successPct').value) || 70;
+  state.data = state.goals.map(() => Array(state.days).fill('empty'));
+  spherePaletteMap = state.goals.map((_,gi) =>
+    Array.from({length:state.days},(_,d) => (gi*3+d) % SPHERE_PALETTE.length)
+  );
+  saveState();
+  renderApp();
+  goTo('app');
+}
+
+function renderApp() {
+  const body = document.getElementById('appBody');
+  body.innerHTML = '';
+  state.goals.forEach((name, gi) => {
+    const card = document.createElement('div');
+    card.className = 'goal-card';
+    card.innerHTML = `
+      <div class="goal-card-header">
+        <div class="goal-card-title">
+          <div class="goal-dot" style="background:${GOAL_DOT_COLORS[gi%GOAL_DOT_COLORS.length]};"></div>
+          <div class="goal-name">${name}</div>
+        </div>
+        <div class="goal-pct-badge" id="pct-${gi}">0%</div>
+      </div>
+      <div class="spheres-grid" id="spheres-${gi}"></div>
+      <div class="arrow-track" id="track-${gi}">
+        <div class="arrow-bg"></div>
+        <div class="arrow-fill" id="arrow-${gi}" style="width:0;"></div>
+        <div class="arrow-head" id="arrowhead-${gi}" style="left:0;"></div>
+        <div class="arrow-pct" id="arrowpct-${gi}">0%</div>
+      </div>`;
+    body.appendChild(card);
+    renderSpheres(gi);
+    updateArrow(gi);
+  });
+
+  const ov = document.createElement('div');
+  ov.className = 'overall-card';
+  ov.innerHTML = `
+    <div class="overall-label">${t('overall-progress')}</div>
+    <div class="overall-bar-bg"><div class="overall-bar-fill" id="overallBar" style="width:0%;"></div></div>
+    <div class="overall-row">
+      <div class="overall-big" id="overallBig">0%</div>
+      <div class="overall-meta">
+        <div class="overall-target" id="overallTarget">${t('target')}: ${state.successPct}%</div>
+        <div class="overall-status" id="overallStatus">${t('keep-going')}</div>
+      </div>
+    </div>`;
+  body.appendChild(ov);
+
+  const resetBtn = document.createElement('button');
+  resetBtn.className = 'reset-btn';
+  resetBtn.textContent = t('start-over');
+  resetBtn.onclick = () => { if (confirm(lang==='ua'?'Скинути все і почати спочатку?':'Reset everything and start over?')) { clearState(); location.reload(); } };
+  body.appendChild(resetBtn);
+  updateOverall();
+}
+
+function renderSpheres(gi) {
+  const grid = document.getElementById('spheres-'+gi);
+  grid.innerHTML = '';
+  state.data[gi].forEach((status,d) => {
+    const col = SPHERE_PALETTE[spherePaletteMap[gi][d]];
+    const wrap = document.createElement('div');
+    wrap.className = 'sphere';
+    wrap.title = (lang==='ua'?'День ':'Day ')+(d+1);
+    wrap.innerHTML = `<div class="sphere-empty-bg"></div><div class="sphere-fill" id="sf-${gi}-${d}"></div><div class="sphere-shine" id="ss-${gi}-${d}"></div>`;
+    applyFill(gi,d,status,col);
+    wrap.onclick = () => openPopup(gi,d);
+    grid.appendChild(wrap);
+  });
+}
+
+function applyFill(gi,d,status,col) {
+  const fill = document.getElementById(`sf-${gi}-${d}`);
+  const shine = document.getElementById(`ss-${gi}-${d}`);
+  if (!fill) return;
+  if (status==='full') {
+    fill.style.background=`radial-gradient(circle at 40% 40%,${col.to},${col.from})`;
+    fill.style.height='100%'; fill.style.boxShadow=`inset 0 0 10px rgba(255,255,255,0.15),0 0 12px ${col.from}66`;
+    if(shine) shine.style.opacity='1';
+  } else if (status==='half') {
+    fill.style.background=`radial-gradient(circle at 40% 40%,${col.to},${col.from})`;
+    fill.style.height='50%'; fill.style.boxShadow='inset 0 0 6px rgba(255,255,255,0.1)';
+    if(shine) shine.style.opacity='0.5';
+  } else {
+    fill.style.height='0%'; fill.style.boxShadow='none';
+    if(shine) shine.style.opacity='0';
+  }
+}
+
+// POPUP
+function openPopup(gi,d) {
+  activeGoal=gi; activeDay=d;
+  document.getElementById('popupDay').textContent = d+1;
+  document.getElementById('t-popup-day').textContent = t('popup-day');
+  document.getElementById('t-opt-full').textContent = t('opt-full');
+  document.getElementById('t-opt-half').textContent = t('opt-half');
+  document.getElementById('t-opt-empty').textContent = t('opt-empty');
+  document.getElementById('t-popup-cancel').textContent = t('popup-cancel');
+  const col = SPHERE_PALETTE[spherePaletteMap[gi][d]];
+  const status = state.data[gi][d];
+  const fill = document.getElementById('popupFill');
+  const shine = document.getElementById('popupShine');
+  fill.style.background=`radial-gradient(circle at 40% 40%,${col.to},${col.from})`;
+  fill.style.transition='none';
+  if(status==='full'){fill.style.height='100%';shine.style.opacity='1';}
+  else if(status==='half'){fill.style.height='50%';shine.style.opacity='0.5';}
+  else{fill.style.height='0%';shine.style.opacity='0';}
+  setTimeout(()=>{fill.style.transition='height 0.4s ease';},10);
+  document.getElementById('popup').classList.add('show');
+}
+
+function closePopup() {
+  document.getElementById('popup').classList.remove('show');
+  activeGoal=null; activeDay=null;
+}
+
+function setSphere(status) {
+  if(activeGoal===null) return;
+  const gi=activeGoal, d=activeDay;
+  state.data[gi][d]=status;
+  const col=SPHERE_PALETTE[spherePaletteMap[gi][d]];
+  const fill=document.getElementById('popupFill');
+  const shine=document.getElementById('popupShine');
+  fill.style.transition='height 0.4s ease';
+  if(status==='full'){fill.style.height='100%';shine.style.opacity='1';}
+  else if(status==='half'){fill.style.height='50%';shine.style.opacity='0.5';}
+  else{fill.style.height='0%';shine.style.opacity='0';}
+  setTimeout(()=>{
+    applyFill(gi,d,status,col);
+    updateArrow(gi);
+    updateOverall();
+    saveState();
+    closePopup();
+  },380);
+}
+
+document.getElementById('popup').addEventListener('click',e=>{if(e.target.id==='popup')closePopup();});
+
+// PROGRESS
+function calcPct(gi) {
+  let score=0;
+  state.data[gi].forEach(s=>{if(s==='full')score+=1;else if(s==='half')score+=0.5;});
+  return Math.round((score/state.data[gi].length)*100);
+}
+
+function updateArrow(gi) {
+  const pct=calcPct(gi);
+  document.getElementById('pct-'+gi).textContent=pct+'%';
+  document.getElementById('arrowpct-'+gi).textContent=pct+'%';
+  requestAnimationFrame(()=>{
+    const track=document.getElementById('track-'+gi);
+    const trackW=track.offsetWidth;
+    const fillW=Math.max(0,(pct/100)*(trackW-10));
+    document.getElementById('arrow-'+gi).style.width=fillW+'px';
+    document.getElementById('arrowhead-'+gi).style.left=fillW+'px';
+  });
+}
+
+function updateOverall() {
+  const pcts=state.goals.map((_,gi)=>calcPct(gi));
+  const overall=Math.round(pcts.reduce((a,b)=>a+b,0)/pcts.length);
+  document.getElementById('overallBig').textContent=overall+'%';
+  document.getElementById('headerPct').textContent=overall+'%';
+  const bar=document.getElementById('overallBar');
+  if(bar) bar.style.width=overall+'%';
+  const tgt=document.getElementById('overallTarget');
+  if(tgt) tgt.textContent=t('target')+': '+state.successPct+'%';
+  const st=document.getElementById('overallStatus');
+  if(st){
+    if(overall>=state.successPct){st.textContent=t('winning');}
+    else if(overall>=state.successPct*0.6){st.textContent=t('almost');}
+    else{st.textContent=t('keep-going');}
+  }
+  // check completion
+  const allDone = state.data.every(goalData => goalData.every(d => d !== 'empty'));
+  if (allDone && overall >= state.successPct) {
+    setTimeout(()=>goTo('congrats'), 800);
+  }
+}
+
+// CONGRATS
+function generateStars() {
+  const bg = document.getElementById('starsBg');
+  bg.innerHTML = '';
+  const colors = ['#F6D48F','#D58BE8','#6EC9E8','#ffffff','#61bdaf','#338aca'];
+  for (let i = 0; i < 80; i++) {
+    const star = document.createElement('div');
+    star.className = 'star-particle';
+    const size = Math.random()*4+1;
+    star.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}%;
+      top:${Math.random()*100}%;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      --dur:${1.5+Math.random()*3}s;
+      --delay:${Math.random()*3}s;
+      box-shadow: 0 0 ${size*2}px ${colors[Math.floor(Math.random()*colors.length)]};
+    `;
+    bg.appendChild(star);
+  }
+}
+
+function restartFromCongrats() {
+  // save history
+  if (!state.history) state.history = [];
+  state.history.push({ goals: state.goals, days: state.days, data: state.data, date: new Date().toISOString() });
+  clearState();
+  location.reload();
+}
+
+// INIT
+window.addEventListener('DOMContentLoaded', () => {
+  applyTranslations();
+  if (loadState()) {
+    renderApp();
+    goTo('app');
+  }
+});
+</script>
+</body>
+</html>
